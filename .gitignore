@@ -6,3 +6,4 @@ firmware/managed_components/
 firmware/dependencies.lock
 __pycache__/
 *.pyc
+web/dist/

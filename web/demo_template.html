@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine Display Demo</title>
+<meta name="claude:search" content="A live, touchable demo of a marine engine data display running in the browser. Two simulated diesel engines warm up, cruise and overheat while the 4.3 inch touchscreen shows gauges, twin-engine data, fault codes and alarms. Controls switch between J1939 and NMEA 2000 engines, one or two engines, and jump through the run. Looks like a helm instrument screen in a black bezel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a product demo for a marine workshop — plain, confident, practical.
+   IDEA: the display sitting in a helm panel, live, with the test-bench controls under it.
+   PICTURE: the running 4.3" screen in its black bezel, the largest thing on the page.
+   COLOUR and TYPE: weathered deck-grey ground, black bezel, sea-cyan accent from the UI; Barlow Condensed + Barlow.
+   LAYOUT: short title, the device, a run timeline, controls, then three short notes. */
+:root{color-scheme:light dark;--bg:light-dark(#e8e6e1,#0f1113);--ink:light-dark(#16181a,#eef0f2);--sub:light-dark(#545a60,#a3abb3);
+--panel:light-dark(#f6f5f2,#1a1d20);--line:light-dark(#cfccc5,#2b3034);--acc:light-dark(#0a7aa0,#22c3ee);--acc-ink:light-dark(#fff,#04121a);
+--hot:#e2402f;--warn:#e89a12}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1080px;margin:0 auto}
+h1{font:700 clamp(32px,4.6vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0;color:var(--sub);max-width:62ch}
+.helm{margin-top:clamp(16px,2.4vw,28px);background:linear-gradient(180deg,#2a2f33,#1b1f22);border-radius:22px;padding:clamp(10px,2.2vw,26px);
+box-shadow:0 24px 50px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.bezel{position:relative;background:#050607;border-radius:14px;padding:clamp(8px,1.6vw,18px);box-shadow:inset 0 0 0 1px #000,inset 0 2px 6px rgba(255,255,255,.06)}
+.screen{position:relative;aspect-ratio:5/3;width:100%;border-radius:4px;overflow:hidden;background:#05080c}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;display:block}
+.boot{position:absolute;inset:0;display:grid;place-items:center;color:#8c9aa8;font:600 18px Barlow,sans-serif;background:#05080c}
+.brand{display:flex;justify-content:space-between;align-items:center;color:#6d767e;font:600 13px Barlow,sans-serif;padding:8px 4px 0}
+.led{width:9px;height:9px;border-radius:50%;background:#2ed573;box-shadow:0 0 8px #2ed573;display:inline-block;margin-right:7px;vertical-align:middle}
+.tl{margin-top:18px}
+.tlbar{position:relative;display:flex;height:40px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.seg{flex:var(--w);display:flex;align-items:center;justify-content:center;font:600 13px Barlow,sans-serif;color:var(--sub);border-right:1px solid var(--line);
+cursor:pointer;padding:0 4px;text-align:center;line-height:1.1;background:none;border-top:0;border-bottom:0;border-left:0}
+.seg:last-child{border-right:0}.seg.hot{background:color-mix(in srgb,var(--hot) 14%,transparent);color:var(--hot)}
+.seg:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.mark{position:absolute;top:0;bottom:0;width:3px;background:var(--acc);left:0;pointer-events:none;box-shadow:0 0 0 2px var(--panel)}
+.tlcap{display:flex;justify-content:space-between;color:var(--sub);font-size:14px;margin-top:6px;gap:12px;flex-wrap:wrap}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:18px;align-items:center}
+.grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grp b{font-weight:600;font-size:15px}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg2 button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg2 button+button{border-left:1px solid var(--line)}
+.seg2 button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+button:focus-visible,.seg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:clamp(24px,4vw,44px);border-top:1px solid var(--line);padding-top:clamp(18px,3vw,30px)}
+.notes h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}
+.notes p,.notes li{margin:0;color:var(--sub);font-size:15.5px}.notes ul{margin:0;padding-left:18px}.notes li+li{margin-top:4px}
+.small{color:var(--sub);font-size:13px;margin-top:22px}
+@media(max-width:700px){.notes{grid-template-columns:minmax(0,1fr)}.seg{font-size:11px}.tlbar{height:44px}.brand span:last-child{display:none}}
+@media(prefers-reduced-motion:reduce){.led{box-shadow:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Engine display — live demo</h1>
+  <p class="lede">This is the real display software, the same code that goes onto the 4.3" Waveshare screen, running in your browser with two simulated diesel engines. Tap the screen like you would on the boat.</p>
+
+  <div class="helm">
+    <div class="bezel">
+      <div class="screen">
+        <canvas id="cv" width="800" height="480" aria-label="Engine display touchscreen"></canvas>
+        <div class="boot" id="boot">Starting display…</div>
+      </div>
+    </div>
+    <div class="brand"><span><i class="led"></i>Engine Data Monitor · 4.3" CAN display</span><span>J1939 · NMEA 2000</span></div>
+  </div>
+
+  <div class="tl">
+    <div class="tlbar" id="tlbar">
+      <button class="seg" style="--w:15" data-t="0">Start &amp; idle</button>
+      <button class="seg" style="--w:15" data-t="15">Throttle up</button>
+      <button class="seg" style="--w:30" data-t="32">Cruising</button>
+      <button class="seg hot" style="--w:40" data-t="62">Port engine overheats + water in fuel</button>
+      <button class="seg" style="--w:20" data-t="100">Back to idle</button>
+      <div class="mark" id="mark"></div>
+    </div>
+    <div class="tlcap"><span>The engines repeat a 2-minute run. Tap a stage to jump to it.</span><span id="clock">0:00 of 2:00</span></div>
+  </div>
+
+  <div class="ctl">
+    <div class="grp"><b>Engine network</b>
+      <span class="seg2" id="proto"><button data-v="0" aria-pressed="true">J1939</button><button data-v="1" aria-pressed="false">NMEA 2000</button></span></div>
+    <div class="grp"><b>Engines</b>
+      <span class="seg2" id="eng"><button data-v="1" aria-pressed="false">Single</button><button data-v="2" aria-pressed="true">Twin</button></span></div>
+    <div class="grp"><b>Speed</b>
+      <span class="seg2" id="spd"><button data-v="1" aria-pressed="true">1×</button><button data-v="4" aria-pressed="false">4×</button></span></div>
+  </div>
+
+  <section class="notes">
+    <div><h2>Try this</h2><ul>
+      <li>Tap <b>BOTH</b> at the top for the twin-engine view.</li>
+      <li>Jump to the overheat, then press <b>ACKNOWLEDGE</b> on the alarm.</li>
+      <li>Open <b>FAULTS</b> to see the engine's fault codes in plain English.</li>
+      <li>In <b>SETTINGS</b>, switch to °F or psi and watch every page change.</li></ul></div>
+    <div><h2>J1939 or NMEA 2000</h2><p>J1939 is what Cummins, Cat, Deere, Scania, MAN and most diesels speak on their diagnostic plug. NMEA 2000 is what Volvo Penta EVC, Mercury, Yamaha and Suzuki gateways put on the boat's network. The display reads both through one CAN port.</p></div>
+    <div><h2>On a real boat</h2><p>The screen wires to the engine's 9-pin diagnostic plug or the NMEA 2000 backbone, runs off 12 or 24 V, and by default only listens, so it never sends anything to the engine.</p></div>
+  </section>
+  <p class="small">The engine data here is simulated. The prototype screen is not waterproof or sunlight-readable; that comes with the production unit.</p>
+</main>
+<script>/*EDM_MODULE*/</script>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),boot=document.getElementById('boot');
+const mark=document.getElementById('mark'),clock=document.getElementById('clock');
+const W=800,H=480,img=ctx.createImageData(W,H);
+let M=null,proto=0,engines=2,speed=1,last=0;
+const pick=(id,fn)=>{const g=document.getElementById(id);g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  for(const x of g.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b?'true':'false');fn(+b.dataset.v)})};
+const restart=t=>{if(M)M._edm_restart(proto,engines,t)};
+pick('proto',v=>{proto=v;restart(32)});
+pick('eng',v=>{engines=v;restart(32)});
+pick('spd',v=>{speed=v});
+document.getElementById('tlbar').addEventListener('click',e=>{const b=e.target.closest('.seg');if(b)restart(+b.dataset.t)});
+const pos=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*W/r.width),Math.round((e.clientY-r.top)*H/r.height)]};
+let down=false;
+cv.addEventListener('pointerdown',e=>{if(!M)return;down=true;cv.setPointerCapture(e.pointerId);const[x,y]=pos(e);M._edm_pointer(x,y,1);e.preventDefault()});
+cv.addEventListener('pointermove',e=>{if(!M||!down)return;const[x,y]=pos(e);M._edm_pointer(x,y,1)});
+const up=e=>{if(!M||!down)return;down=false;const[x,y]=pos(e);M._edm_pointer(x,y,0)};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const frame=ts=>{
+  const dt=last?Math.min(100,ts-last):16;last=ts;
+  M._edm_step(Math.round(dt*speed));
+  const p=M._edm_frame();
+  if(p){img.data.set(M.HEAPU8.subarray(p,p+W*H*4));ctx.putImageData(img,0,0)}
+  const s=M._edm_cycle_seconds();
+  mark.style.left=`calc(${(s/120*100).toFixed(2)}% - 1px)`;
+  clock.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} of 2:00`;
+  requestAnimationFrame(frame)};
+try{
+  EdmModule().then(m=>{M=m;M._edm_init();M._edm_restart(proto,engines,32);boot.remove();requestAnimationFrame(frame)})
+  .catch(err=>{boot.textContent='The display could not start in this browser.';console.error(err)});
+}catch(err){boot.textContent='The display could not start in this browser.';console.error(err)}
+}
+</script>
+</body>
+</html>

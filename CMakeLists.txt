@@ -21,6 +21,20 @@ add_library(edm_core STATIC
 target_include_directories(edm_core PUBLIC core/include)
 target_compile_options(edm_core PRIVATE -Wall -Wextra)
 
+if(EMSCRIPTEN)
+  # Browser demo: emcmake cmake -S . -B build/web && cmake --build build/web
+  file(GLOB_RECURSE LVGL_SOURCES "${LVGL_DIR}/src/*.c")
+  add_library(lvgl STATIC ${LVGL_SOURCES})
+  target_include_directories(lvgl PUBLIC "${LVGL_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/sim")
+  target_compile_definitions(lvgl PUBLIC LV_CONF_INCLUDE_SIMPLE)
+  add_executable(edm_web sim/web_main.cpp ui/ui.cpp)
+  target_include_directories(edm_web PRIVATE ui)
+  target_link_libraries(edm_web edm_core lvgl)
+  set_target_properties(edm_web PROPERTIES SUFFIX ".js" LINK_FLAGS
+    "-O2 -sWASM=0 -sSINGLE_FILE=1 -sMODULARIZE=1 -sEXPORT_NAME=EdmModule -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432 -sEXPORTED_FUNCTIONS=['_edm_init','_edm_restart','_edm_step','_edm_pointer','_edm_frame','_edm_cycle_seconds'] -sEXPORTED_RUNTIME_METHODS=['HEAPU8']")
+  return()
+endif()
+
 enable_testing()
 add_executable(test_core tests/test_core.cpp)
 target_link_libraries(test_core edm_core)

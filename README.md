@@ -114,7 +114,8 @@ leave it on **Listen only**.
 | `core/` | Portable C++17 engine library. J1939 and NMEA 2000 decoding, DM1 and transport-protocol reassembly, NMEA 2000 fast-packet, the data model, alarms, fault-code text and the engine simulator. It has no hardware dependencies. |
 | `ui/` | The LVGL touchscreen interface, shared by the firmware and the PC simulator. |
 | `firmware/` | The ESP-IDF project for the Waveshare 4.3B: display, touch, CAN (TWAI) and settings storage. |
-| `sim/` | The PC simulator, which shows the same UI in a window, or headless for screenshots. |
+| `sim/` | The PC simulator, which shows the same UI in a window, or headless for screenshots. It also builds for the web (`web_main.cpp`). |
+| `web/` | The browser demo page. `web/build_demo.sh` builds it into one HTML file using Emscripten. |
 | `tests/` | Unit tests for the decoders, alarms and simulator. |
 | `tools/` | The bench engine simulator for a USB-CAN adapter. |
 
