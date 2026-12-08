@@ -1,0 +1,42 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: cmake -S . -B build/host && cmake --build build/host -j
+      - run: ./build/host/test_core
+      - run: mkdir -p shots && ./build/host/edm_sim --screenshots shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.bmp
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.1
+          target: esp32s3
+          path: firmware
+          command: >-
+            idf.py build &&
+            cd build &&
+            python -m esptool --chip esp32s3 merge_bin -o engine_data_monitor_full.bin
+            --flash_mode dio --flash_size 16MB --flash_freq 80m @flash_args
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: firmware/build/engine_data_monitor_full.bin
